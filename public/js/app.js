@@ -20,6 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (storedUser) {
         currentUser = JSON.parse(storedUser);
         updateNavUI();
+        checkUserStatus(); // Verify latest status from server
     }
     
     // Fetch initial incidents
@@ -164,6 +165,29 @@ async function handleLogin(event) {
         }
     } catch (err) {
         errorEl.textContent = 'Network error. Please try again.';
+    }
+}
+
+// Check current user status from server (to sync admin approvals)
+async function checkUserStatus() {
+    if (!currentUser) return;
+    
+    try {
+        const response = await fetch(`/api/users/status?email=${encodeURIComponent(currentUser.email)}`);
+        if (response.ok) {
+            const data = await response.json();
+            
+            // If status or role has changed, update local state
+            if (data.status !== currentUser.status || data.role !== currentUser.role) {
+                currentUser.status = data.status;
+                currentUser.role = data.role;
+                sessionStorage.setItem('neighborhood_user', JSON.stringify(currentUser));
+                updateNavUI();
+                console.log('User status synced with server');
+            }
+        }
+    } catch (err) {
+        console.error('Failed to sync user status', err);
     }
 }
 

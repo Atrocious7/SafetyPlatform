@@ -64,6 +64,20 @@ app.post('/api/login', async (req, res) => {
     }
 });
 
+// 2.5 Get User Status (for sync)
+app.get('/api/users/status', async (req, res) => {
+    const { email } = req.query;
+    if (!email) return res.status(400).json({ error: 'Email required' });
+
+    try {
+        const user = await User.findOne({ email });
+        if (!user) return res.status(404).json({ error: 'User not found' });
+        res.json({ status: user.status, role: user.role });
+    } catch (error) {
+        res.status(500).json({ error: 'Server error' });
+    }
+});
+
 // 3. Admin - Get Pending Users
 app.get('/api/admin/pending-users', async (req, res) => {
     try {
