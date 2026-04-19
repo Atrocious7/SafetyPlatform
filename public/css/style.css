@@ -721,3 +721,103 @@ input:focus, select:focus, textarea:focus {
     color: var(--text-secondary);
     text-transform: capitalize;
 }
+
+/* ── Responsiveness Queries ── */
+
+@media (max-width: 860px) {
+    .main-container {
+        grid-template-columns: 1fr;
+        padding: 0 1rem;
+    }
+    
+    .filters-sidebar {
+        position: relative;
+        top: 0;
+        margin-bottom: 20px;
+    }
+}
+
+@media (max-width: 768px) {
+    .hero {
+        padding: 60px 1rem;
+    }
+
+    .hero h1 {
+        font-size: 2.8rem;
+    }
+
+    .nav-container {
+        padding: 0 1rem;
+    }
+
+    .nav-actions {
+        gap: 8px;
+    }
+
+    .btn {
+        padding: 8px 16px;
+        font-size: 0.9rem;
+    }
+
+    .modal-content {
+        padding: 24px;
+        max-width: 92%;
+    }
+}
+
+@media (max-width: 580px) {
+    .navbar {
+        padding: 0.8rem 0;
+    }
+
+    .logo span {
+        display: none; /* Hide text, keep icon for ultra-small screens if needed */
+    }
+
+    .nav-container {
+        gap: 10px;
+    }
+
+    .hero h1 {
+        font-size: 2.2rem;
+    }
+
+    .hero p {
+        font-size: 1.1rem;
+    }
+
+    .user-greeting {
+        display: none; /* Hide name on small mobile to save space */
+    }
+
+    .incident-header {
+        flex-direction: column;
+    }
+
+    .incident-meta {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .feed-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .admin-panel-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .pending-user-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .pending-user-row button {
+        width: 100%;
+    }
+}
