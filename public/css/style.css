@@ -821,3 +821,147 @@ input:focus, select:focus, textarea:focus {
         width: 100%;
     }
 }
+
+/* ── Report Modal — wider to fit map ── */
+.report-modal-wide {
+    max-width: 580px !important;
+}
+
+/* ── PlaceAutocompleteElement container ── */
+#place-autocomplete-container {
+    margin-bottom: 0;
+}
+
+/* Style the gmp-place-autocomplete web component */
+gmp-place-autocomplete {
+    display: block;
+    width: 100%;
+    --gmp-input-border-color: #334155;
+    --gmp-input-border-radius: 8px;
+    --gmp-input-background: rgba(15, 23, 42, 0.6);
+    --gmp-input-color: #f8fafc;
+    --gmp-input-font-size: 1rem;
+    --gmp-input-placeholder-color: #64748b;
+    --gmp-input-focus-ring-color: rgba(99, 102, 241, 0.3);
+}
+
+/* Force dark styling on the inner input via ::part */
+gmp-place-autocomplete::part(input) {
+    background-color: rgba(15, 23, 42, 0.6) !important;
+    border: 1px solid #334155 !important;
+    border-radius: 8px !important;
+    color: #f8fafc !important;
+    font-family: 'Inter', sans-serif !important;
+    font-size: 1rem !important;
+    padding: 12px 16px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    outline: none !important;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease !important;
+}
+
+gmp-place-autocomplete::part(input):focus {
+    border-color: #6366f1 !important;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2) !important;
+}
+
+/* ── Incident Map Container ── */
+#incident-map {
+    margin-top: 12px;
+    height: 260px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    background-color: rgba(15, 23, 42, 0.8);
+    transition: border-color 0.25s ease;
+    position: relative;
+}
+
+#incident-map:hover {
+    border-color: rgba(99, 102, 241, 0.4);
+}
+
+/* Map placeholder (shown before map loads) */
+.map-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 8px;
+    text-align: center;
+    padding: 16px;
+}
+
+.map-placeholder i {
+    font-size: 2.2rem;
+    opacity: 0.35;
+    color: var(--primary);
+}
+
+.map-placeholder p {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin: 0;
+}
+
+.map-placeholder span {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    opacity: 0.6;
+}
+
+/* ── Google Places Autocomplete — Dark Theme ── */
+.pac-container {
+    background-color: #1e293b !important;
+    border: 1px solid #334155 !important;
+    border-radius: var(--radius-sm) !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5) !important;
+    font-family: 'Inter', sans-serif !important;
+    margin-top: 4px !important;
+    overflow: hidden;
+}
+
+.pac-item {
+    padding: 10px 16px !important;
+    color: #cbd5e1 !important;
+    cursor: pointer !important;
+    border-top: 1px solid rgba(51, 65, 85, 0.6) !important;
+    font-size: 0.88rem !important;
+    transition: background-color 0.15s ease;
+    line-height: 1.5 !important;
+}
+
+.pac-item:first-child {
+    border-top: none !important;
+}
+
+.pac-item:hover,
+.pac-item-selected {
+    background-color: rgba(99, 102, 241, 0.12) !important;
+    color: #f8fafc !important;
+}
+
+.pac-item-query {
+    color: #f8fafc !important;
+    font-size: 0.9rem !important;
+    font-weight: 500;
+}
+
+.pac-matched {
+    color: #6366f1 !important;
+    font-weight: 600 !important;
+}
+
+.pac-icon {
+    filter: brightness(0) invert(0.5) !important;
+}
+
+/* Hide the Google logo inside the map (optional aesthetic) */
+.gm-style-cc,
+.gmnoprint a,
+.gm-style a[href^="https://maps.google.com"] {
+    opacity: 0.4 !important;
+}
+

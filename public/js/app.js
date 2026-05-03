@@ -2,6 +2,14 @@
 let currentUser = null; // { id, name, email, status, role }
 let incidents = [];
 
+// Google Maps State
+let mapsApiKey = null;
+let reportMap = null;
+let reportMarker = null;
+let reportPlaceAutoEl = null;
+let mapsScriptLoaded = false;
+let mapsScriptLoading = false;
+
 // DOM Elements
 const incidentsList = document.getElementById('incidents-list');
 const incidentCount = document.getElementById('incident-count');
@@ -15,6 +23,9 @@ const btnMyReports = document.getElementById('btn-my-reports');
 
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
+    // Fetch app config (API keys etc.)
+    fetchConfig();
+
     // Check if user is logged in (from localStorage)
     const storedUser = sessionStorage.getItem('neighborhood_user');
     if (storedUser) {
@@ -25,6 +36,14 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Fetch initial incidents
     fetchIncidents();
+
+    // Clear report errors when user starts typing
+    const reportForm = document.getElementById('form-report');
+    if (reportForm) {
+        reportForm.addEventListener('input', () => {
+            document.getElementById('report-error').textContent = '';
+        });
+    }
 });
 
 // Logout Listener
@@ -82,7 +101,14 @@ function closeModal(modalId) {
     // Clear forms if closing login/register
     if (modalId === 'login-modal') document.getElementById('form-login').reset();
     if (modalId === 'register-modal') document.getElementById('form-register').reset();
-    if (modalId === 'report-modal') document.getElementById('form-report').reset();
+    if (modalId === 'report-modal') {
+        document.getElementById('form-report').reset();
+        if (reportMarker) reportMarker.setVisible(false);
+        const coordEl = document.getElementById('inc-coordinates');
+        if (coordEl) coordEl.value = '';
+        if (reportPlaceAutoEl) reportPlaceAutoEl.value = '';
+        document.getElementById('inc-location').value = '';
+    }
 }
 
 // Close modals when clicking outside
@@ -357,6 +383,8 @@ function checkAuthAndReport() {
     }
     
     openModal('report-modal');
+    // Initialize/reveal map after modal is visible
+    setTimeout(initReportMap, 100);
 }
 
 async function handleReportIncident(event) {
@@ -364,9 +392,49 @@ async function handleReportIncident(event) {
     
     const title = document.getElementById('inc-title').value;
     const type = document.getElementById('inc-type').value;
-    const location = document.getElementById('inc-location').value;
+    let location = document.getElementById('inc-location').value;
+    
+    // If hidden input is empty, try to grab value directly from the autocomplete component
+    if (!location && reportPlaceAutoEl && reportPlaceAutoEl.value) {
+        location = reportPlaceAutoEl.value;
+    }
+
     const description = document.getElementById('inc-desc').value;
     const errorEl = document.getElementById('report-error');
+
+    if (!location) {
+        errorEl.textContent = 'Please select a location from the suggestions or enter an address.';
+        return;
+    }
+
+    // Parse coordinates if a map pin was already placed
+    const coordsRaw = document.getElementById('inc-coordinates').value;
+    let coordinates = null;
+    if (coordsRaw) {
+        const [lat, lng] = coordsRaw.split(',').map(Number);
+        coordinates = { lat, lng };
+    }
+
+    // NEW: If we have a location text but no coordinates (manual entry), try to geocode it
+    if (location && !coordinates && mapsScriptLoaded) {
+        try {
+            const geocoder = new google.maps.Geocoder();
+            const geocodeResponse = await new Promise((resolve) => {
+                geocoder.geocode({ address: location }, (results, status) => {
+                    if (status === 'OK' && results[0]) resolve(results[0]);
+                    else resolve(null);
+                });
+            });
+
+            if (geocodeResponse) {
+                const geoLoc = geocodeResponse.geometry.location;
+                coordinates = { lat: geoLoc.lat(), lng: geoLoc.lng() };
+                console.log("📍 Manual entry geocoded to:", coordinates);
+            }
+        } catch (err) {
+            console.error("Geocoding failed:", err);
+        }
+    }
     
     try {
         const response = await fetch('/api/incidents', {
@@ -374,16 +442,15 @@ async function handleReportIncident(event) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
                 title, type, location, description, 
-                reportedByEmail: currentUser.email 
+                reportedByEmail: currentUser.email,
+                coordinates
             })
         });
-        
         const data = await response.json();
-        
         if (response.ok) {
             showToast('Incident reported successfully');
             closeModal('report-modal');
-            fetchIncidents(); // Refresh feed
+            fetchIncidents();
         } else {
             errorEl.textContent = data.error || 'Failed to report incident';
         }
@@ -492,3 +559,162 @@ function escapeHTML(str) {
         }[tag] || tag)
     );
 }
+
+// =============================================================
+// --- Google Maps Integration ---
+// =============================================================
+
+async function fetchConfig() {
+    try {
+        const res = await fetch('/api/config');
+        const data = await res.json();
+        mapsApiKey = data.mapsApiKey;
+        console.log("📍 Maps Config Loaded:", mapsApiKey ? "Key Received" : "Key MISSING");
+    } catch (e) {
+        console.error('Failed to fetch app config:', e);
+    }
+}
+
+function initReportMap() {
+    if (!mapsApiKey) return;
+    if (mapsScriptLoaded) { setupMap(); return; }
+    if (mapsScriptLoading) return;
+    mapsScriptLoading = true;
+    const script = document.createElement('script');
+    // Added 'marker' library for AdvancedMarkerElement
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${mapsApiKey}&v=weekly&libraries=places,marker&callback=onMapsLoaded&loading=async`;
+    script.async = true;
+    script.defer = true;
+    document.head.appendChild(script);
+}
+
+// Called automatically by Maps SDK once loaded
+window.onMapsLoaded = function () {
+    mapsScriptLoaded = true;
+    setupMap();
+};
+
+function setupMap() {
+    const mapEl = document.getElementById('incident-map');
+    if (!mapEl) return;
+
+    if (!reportMap) {
+        mapEl.innerHTML = '';
+        reportMap = new google.maps.Map(mapEl, {
+            center: { lat: 20.5937, lng: 78.9629 }, // India default
+            zoom: 5,
+            disableDefaultUI: true,
+            zoomControl: true,
+            mapId: 'DEMO_MAP_ID' // Required for AdvancedMarkerElement
+        });
+
+        const pin = new google.maps.marker.PinElement({
+            background: "#6366f1",
+            borderColor: "#ffffff",
+            glyphColor: "#ffffff",
+        });
+
+        reportMarker = new google.maps.marker.AdvancedMarkerElement({
+            map: reportMap,
+            gmpDraggable: true,
+            position: { lat: 20.5937, lng: 78.9629 },
+            content: pin
+        });
+        
+        reportMarker.element.style.display = 'none';
+
+        reportMarker.addListener('dragend', (event) => {
+            const lat = event.latLng.lat();
+            const lng = event.latLng.lng();
+            new google.maps.Geocoder().geocode({ location: { lat, lng } }, (results, status) => {
+                if (status === 'OK' && results[0]) {
+                    document.getElementById('inc-location').value = results[0].formatted_address;
+                }
+                document.getElementById('inc-coordinates').value = `${lat},${lng}`;
+            });
+        });
+    }
+
+    // Auto-detect current location (Runs every time the modal is opened)
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((position) => {
+            const pos = {
+                lat: position.coords.latitude,
+                lng: position.coords.longitude
+            };
+            
+            reportMap.setCenter(pos);
+            reportMap.setZoom(17); 
+            reportMarker.position = pos;
+            reportMarker.element.style.display = 'block';
+            
+            document.getElementById('inc-coordinates').value = `${pos.lat},${pos.lng}`;
+            
+            // Reverse geocode to fill address field
+            new google.maps.Geocoder().geocode({ location: pos }, (results, status) => {
+                if (status === 'OK' && results[0]) {
+                    document.getElementById('inc-location').value = results[0].formatted_address;
+                }
+            });
+        }, (error) => {
+            console.warn("Geolocation failed:", error.message);
+        });
+    }
+
+    if (!reportPlaceAutoEl) {
+        // Swap standard input for the new Web Component
+        const fallback = document.getElementById('location-fallback');
+        const fallbackInput = document.getElementById('inc-location');
+        fallback.style.display = 'none';
+        fallbackInput.removeAttribute('required');
+        
+        const container = document.getElementById('place-autocomplete-container');
+        container.style.display = 'block';
+
+        reportPlaceAutoEl = new google.maps.places.PlaceAutocompleteElement();
+        reportPlaceAutoEl.id = 'place-autocomplete-input';
+        container.appendChild(reportPlaceAutoEl);
+
+        // Clear error and sync manual text when typing in the autocomplete box
+        reportPlaceAutoEl.addEventListener('input', (e) => {
+            document.getElementById('report-error').textContent = '';
+            // Update hidden input with manual text so validation passes
+            // Note: .value is often available on the component host mirroring the input
+            const manualValue = e.target.value;
+            if (manualValue) {
+                document.getElementById('inc-location').value = manualValue;
+            }
+        });
+
+        reportPlaceAutoEl.addEventListener('gmp-placeselect', async ({ place }) => {
+            await place.fetchFields({ fields: ['location', 'formattedAddress', 'displayName'] });
+            const lat = place.location.lat();
+            const lng = place.location.lng();
+            reportMap.setCenter(place.location);
+            reportMap.setZoom(16);
+            reportMarker.position = place.location;
+            reportMarker.element.style.display = 'block';
+            document.getElementById('inc-location').value = place.formattedAddress || place.displayName || '';
+            document.getElementById('inc-coordinates').value = `${lat},${lng}`;
+        });
+    }
+}
+
+// Dark theme for the embedded map
+const DARK_MAP_STYLES = [
+    { elementType: 'geometry',               stylers: [{ color: '#1e293b' }] },
+    { elementType: 'labels.text.stroke',     stylers: [{ color: '#0f172a' }] },
+    { elementType: 'labels.text.fill',       stylers: [{ color: '#94a3b8' }] },
+    { featureType: 'road',           elementType: 'geometry',        stylers: [{ color: '#334155' }] },
+    { featureType: 'road',           elementType: 'geometry.stroke', stylers: [{ color: '#1e293b' }] },
+    { featureType: 'road.highway',   elementType: 'geometry',        stylers: [{ color: '#475569' }] },
+    { featureType: 'road',           elementType: 'labels.text.fill',stylers: [{ color: '#cbd5e1' }] },
+    { featureType: 'water',          elementType: 'geometry',        stylers: [{ color: '#0f172a' }] },
+    { featureType: 'water',          elementType: 'labels.text.fill',stylers: [{ color: '#475569' }] },
+    { featureType: 'poi',            elementType: 'geometry',        stylers: [{ color: '#1e293b' }] },
+    { featureType: 'poi',            elementType: 'labels.text.fill',stylers: [{ color: '#64748b' }] },
+    { featureType: 'poi.park',       elementType: 'geometry',        stylers: [{ color: '#162032' }] },
+    { featureType: 'transit',        elementType: 'geometry',        stylers: [{ color: '#334155' }] },
+    { featureType: 'administrative', elementType: 'geometry.stroke', stylers: [{ color: '#334155' }] },
+    { featureType: 'administrative.land_parcel', elementType: 'labels.text.fill', stylers: [{ color: '#64748b' }] },
+];

@@ -17,6 +17,10 @@ const incidentSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    coordinates: {
+        lat: { type: Number, default: null },
+        lng: { type: Number, default: null }
+    },
     reportedBy: {
         type: String,
         required: true

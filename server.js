@@ -18,7 +18,19 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // (Removed in-memory database)
 
+// --- Helper Functions ---
+const validateEmail = (email) => {
+    // Basic criteria: contains @ and ., no spaces
+    const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return re.test(String(email).toLowerCase());
+};
+
 // --- API Endpoints ---
+
+// 0. Public config (serves non-secret keys to the frontend)
+app.get('/api/config', (req, res) => {
+    res.json({ mapsApiKey: process.env.MAPS_API_KEY });
+});
 
 // 1. User Registration
 app.post('/api/register', async (req, res) => {
@@ -26,6 +38,10 @@ app.post('/api/register', async (req, res) => {
     
     if (!name || !email || !password) {
         return res.status(400).json({ error: 'All fields are required' });
+    }
+
+    if (!validateEmail(email)) {
+        return res.status(400).json({ error: 'Please provide a valid email address.' });
     }
 
     try {
@@ -37,7 +53,7 @@ app.post('/api/register', async (req, res) => {
         const newUser = await User.create({
             name,
             email,
-            password, // In a real app, hash this!
+            password,
             status: 'pending',
             role: 'resident'
         });
@@ -106,7 +122,7 @@ app.post('/api/admin/validate', async (req, res) => {
 
 // 4. Report Incident
 app.post('/api/incidents', async (req, res) => {
-    const { title, description, type, location, reportedByEmail } = req.body;
+    const { title, description, type, location, reportedByEmail, coordinates } = req.body;
 
     try {
         const user = await User.findOne({ email: reportedByEmail });
@@ -127,6 +143,7 @@ app.post('/api/incidents', async (req, res) => {
             description,
             type,
             location,
+            coordinates: coordinates || { lat: null, lng: null },
             reportedBy: user.name,
             reportedByEmail: user.email,
             status: 'pending',

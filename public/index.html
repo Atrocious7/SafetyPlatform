@@ -140,9 +140,9 @@
 
     <!-- Report Incident Modal -->
     <div id="report-modal" class="modal">
-        <div class="modal-content">
+        <div class="modal-content report-modal-wide">
             <span class="close-btn" onclick="closeModal('report-modal')">&times;</span>
-            <h2>Report an Incident</h2>
+            <h2><i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);margin-right:10px;"></i>Report an Incident</h2>
             <form id="form-report" onsubmit="handleReportIncident(event)">
                 <div class="form-group">
                     <label>Title</label>
@@ -158,18 +158,29 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Location</label>
-                    <div class="input-with-icon">
+                    <label><i class="fa-solid fa-map-location-dot" style="color:var(--primary);margin-right:6px;"></i>Location</label>
+                    <!-- Injected PlaceAutocompleteElement (shown when Maps loads) -->
+                    <div id="place-autocomplete-container" style="display:none;"></div>
+                    <!-- Fallback input (shown when Maps hasn't loaded) -->
+                    <div class="input-with-icon" id="location-fallback">
                         <i class="fa-solid fa-location-dot"></i>
-                        <input type="text" id="inc-location" required placeholder="Address or Intersection">
+                        <input type="text" id="inc-location" required placeholder="Address or Intersection" autocomplete="off">
+                    </div>
+                    <input type="hidden" id="inc-coordinates">
+                    <div id="incident-map">
+                        <div class="map-placeholder">
+                            <i class="fa-solid fa-map-location-dot"></i>
+                            <p>Map preview will appear here</p>
+                            <span>Search an address above to pin the location</span>
+                        </div>
                     </div>
                 </div>
                 <div class="form-group">
                     <label>Detailed Description</label>
-                    <textarea id="inc-desc" rows="4" required placeholder="What happened? Gather as much detail as possible."></textarea>
+                    <textarea id="inc-desc" rows="3" required placeholder="What happened? Gather as much detail as possible."></textarea>
                 </div>
                 <div id="report-error" class="error-message"></div>
-                <button type="submit" class="btn btn-danger btn-full">Submit Report</button>
+                <button type="submit" class="btn btn-danger btn-full"><i class="fa-solid fa-bullhorn"></i> Submit Report</button>
             </form>
         </div>
     </div>
